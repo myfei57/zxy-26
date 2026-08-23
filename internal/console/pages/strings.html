@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>组串监控 - PVStation</title>
+<style>
+body { font-family: "Microsoft YaHei", sans-serif; margin: 24px; color: #222; }
+nav a { margin-right: 14px; color: #0b5c9c; }
+table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+th, td { border: 1px solid #ccc; padding: 8px 10px; text-align: left; }
+th { background: #eef4fa; }
+</style>
+</head>
+<body>
+<h1>组串监控</h1>
+<nav>
+  <a href="/strings">组串</a>
+  <a href="/inverters">逆变器</a>
+  <a href="/alerts">告警</a>
+  <a href="/audit">审计</a>
+</nav>
+<table id="grid">
+  <thead><tr><th>名称</th><th>状态</th><th>额定功率(W)</th><th>峰值电流(A)</th><th>创建时间</th></tr></thead>
+  <tbody></tbody>
+</table>
+<script>
+fetch('/api/strings')
+  .then(function (res) { return res.json(); })
+  .then(function (rows) {
+    var body = document.querySelector('#grid tbody');
+    rows.forEach(function (row) {
+      var tr = document.createElement('tr');
+      [row.name, row.state, row.rated_power_w, row.peak_current_a, row.created_at]
+        .forEach(function (cell) {
+          var td = document.createElement('td');
+          td.textContent = cell;
+          tr.appendChild(td);
+        });
+      body.appendChild(tr);
+    });
+  });
+</script>
+</body>
+</html>
