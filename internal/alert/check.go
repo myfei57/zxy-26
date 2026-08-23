@@ -21,18 +21,17 @@ type Reading struct {
 // Service evaluates inverter readings against the rules and manages alarm
 // push and acknowledgment.
 type Service struct {
-	store      store.Store
-	paths      store.Paths
-	rules      *RuleService
-	notify     *notify.Dispatcher
-	attempts   *notify.AttemptStore
-	cachedRule Rule
-	now        func() time.Time
+	store    store.Store
+	paths    store.Paths
+	rules    *RuleService
+	notify   *notify.Dispatcher
+	attempts *notify.AttemptStore
+	now      func() time.Time
 }
 
 // NewService builds an alarm service over one rule service and dispatcher.
 func NewService(s store.Store, paths store.Paths, rules *RuleService, dispatcher *notify.Dispatcher) *Service {
-	svc := &Service{
+	return &Service{
 		store:    s,
 		paths:    paths,
 		rules:    rules,
@@ -40,16 +39,19 @@ func NewService(s store.Store, paths store.Paths, rules *RuleService, dispatcher
 		attempts: notify.NewAttemptStore(s, paths),
 		now:      time.Now,
 	}
-	svc.cachedRule, _ = rules.Current("overvoltage")
-	return svc
 }
 
-// Check evaluates one inverter reading against the rule snapshot captured at
-// service startup and creates an alarm when a limit is exceeded.
+// Check evaluates one inverter reading against the currently effective rule
+// and creates an alarm when a limit is exceeded. The effective threshold is
+// read fresh on every call so that a newly published version takes effect
+// immediately, instead of being judged against the snapshot held at startup.
 func (s *Service) Check(rec Reading) (*Alarm, error) {
-	rule := s.cachedRule
-	if rule.ID == "" {
-		return nil, nil
+	rule, err := s.rules.Current("overvoltage")
+	if err != nil {
+		if err == store.ErrNotFound {
+			return nil, nil
+		}
+		return nil, err
 	}
 	if rec.VoltageV <= rule.MaxVoltageV && rec.TempC <= rule.MaxTempC {
 		return nil, nil
