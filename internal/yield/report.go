@@ -21,12 +21,16 @@ type Report struct {
 	GeneratedAt string  `json:"generated_at,omitempty"`
 }
 
-// BuildDailyReport marks the report generated and then writes the report file.
+// BuildDailyReport writes the report file and only then marks the report
+// generated. The status is flipped to generated after the content file is
+// durably on disk, so a generated status always implies a complete report;
+// if writing the file fails the status stays pending and the operator can
+// re-run instead of downloading an empty report.
 func (s *Service) BuildDailyReport(date string) error {
-	if err := s.markGenerated(date); err != nil {
+	if err := s.WriteReport(date); err != nil {
 		return err
 	}
-	return s.WriteReport(date)
+	return s.markGenerated(date)
 }
 
 func (s *Service) markGenerated(date string) error {
