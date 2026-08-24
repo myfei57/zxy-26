@@ -37,10 +37,14 @@ func (c *CursorStore) write(cursor Cursor) error {
 	return c.store.Write(c.paths.ReadingCursorFile(cursor.StringID), cursor)
 }
 
-// AdvanceAfter advances the sampling cursor and then makes the reading durable.
+// AdvanceAfter advances the sampling cursor only after the reading has become
+// durable. Persisting the reading first keeps the cursor from ever racing ahead
+// of the curve: if durable fails or the process dies before the cursor is
+// written, the cursor stays put and the slot is re-collected on the next run
+// rather than skipped.
 func (c *CursorStore) AdvanceAfter(stringID, date, slot string, durable func() error) error {
-	if err := c.write(Cursor{StringID: stringID, Date: date, Slot: slot}); err != nil {
+	if err := durable(); err != nil {
 		return err
 	}
-	return durable()
+	return c.write(Cursor{StringID: stringID, Date: date, Slot: slot})
 }
