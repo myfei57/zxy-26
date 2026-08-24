@@ -12,16 +12,13 @@ import (
 
 // Server is the HTTP control plane of the station platform.
 type Server struct {
-	deps         Deps
-	now          func() time.Time
-	inverterSnap []inverter.Inverter
+	deps Deps
+	now  func() time.Time
 }
 
 // NewServer builds a console server from its dependencies.
 func NewServer(deps Deps) *Server {
-	server := &Server{deps: deps, now: time.Now}
-	server.inverterSnap, _ = deps.Inverters.SnapshotAll()
-	return server
+	return &Server{deps: deps, now: time.Now}
 }
 
 // Router builds the chi router with the console pages and JSON API.
@@ -73,7 +70,9 @@ func (s *Server) Router() http.Handler {
 	return r
 }
 
-// ListInverters returns the inverter snapshot captured at startup.
+// ListInverters resolves the current state of every inverter on each call so
+// the list page reflects state changes (e.g. an inverter returning online)
+// immediately instead of a stale snapshot from server startup.
 func (s *Server) ListInverters() ([]inverter.Inverter, error) {
-	return s.inverterSnap, nil
+	return s.deps.Inverters.SnapshotAll()
 }
